@@ -1,0 +1,42 @@
+import requests
+from playwright.sync_api import sync_playwright
+import difflib
+
+def get_raw_html(url):
+    """Fetch HTML without JavaScript rendering"""
+    response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"})
+    return response.text
+
+def get_rendered_html(url):
+    """Fetch HTML with JavaScript rendering"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(url, wait_until="networkidle")
+        content = page.content()
+        browser.close()
+        return content
+
+def compare_html(raw_html, rendered_html):
+    """Compare HTML and highlight differences"""
+    diff = difflib.unified_diff(
+        raw_html.splitlines(),
+        rendered_html.splitlines(),
+        lineterm="",
+        fromfile="Raw HTML",
+        tofile="Rendered HTML"
+    )
+    return "\n".join(diff)
+
+if __name__ == "__main__":
+    url = "https://utkarshbhushan.com.com"  # Replace with your site/page
+    raw_html = get_raw_html(url)
+    rendered_html = get_rendered_html(url)
+
+    differences = compare_html(raw_html, rendered_html)
+    
+    if differences:
+        print("=== Differences Found ===")
+        print(differences)
+    else:
+        print("No differences between raw and rendered HTML.")
